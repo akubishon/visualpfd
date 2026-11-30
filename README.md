@@ -76,6 +76,7 @@ In Python: `from itm_model import leidingen; leidingen()`.
 ## Simulatie in de browser (zonder Python)
 Dubbelklik `browser/ITM-procesimulator.html`. Er is geen server en geen installatie nodig, en het werkt ook offline
 (zonder internet gebruikt de pagina standaardlettertypes). De CoolProp-eigenschappen zitten al in het bestand.
+Onder *Bedrijfspunt* zet je E-201 bij of af (XV-201); de luchtkoelers AK zitten ook hier direct op de ITM.
 
 ## Python-model met echte CoolProp
     pip install CoolProp numpy
