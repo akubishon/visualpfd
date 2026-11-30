@@ -105,6 +105,9 @@ def invoerstappen(boek, i, n):
     g("i.Q_ind", i.Q_ind, "Gevraagde industriewarmte", "Q_{vraag}", "kW",
       "De afnemer vraagt alle beschikbare warmte." if not isfinite(i.Q_ind) else "Warmtevraag van de afnemer.")
     g("i.m_min_pct", i.m_min_pct, "Minimumdebiet K-101", "f_{min}", "%", "Onder deze last recirculeert H₂ om het minimumdebiet te halen.")
+    g("i.e201_aan", 1.0 if i.e201_aan else 0.0, "Stand XV-201: E-201 bijgeschakeld", "s_{E201}", "",
+      "1 = aan: XV-201 stuurt het ITM-koelmiddel eerst door E-201 en dan naar de luchtkoelers. "
+      "0 = uit: het koelmiddel gaat via de omloop A0 direct naar de luchtkoelers AK.")
     g("n", n, "Aantal actieve ITM-units", "n", "", "Volgt uit de installatielast, beschikbare units en gekozen inzetstrategie.")
     g("i.belasting", i.belasting if n else 0.0, "Last per actieve ITM-unit", "L", "%", "De gevraagde last wordt over de actieve units verdeeld.")
     g("T0", T0, "Nulpunt van de Celsiusschaal", "T_0", "K", "Een temperatuur van 0 °C komt overeen met 273,15 K.", soort="Constante")
@@ -403,12 +406,16 @@ def warmtestappen(boek, r, tussen):
       "Tel de restwarmte van de actieve ITM-units op.", n="n", q="Q_ITM_EOL")
     f("Q_H2_tot", r["Q_H2_tot"], "Beschikbare warmte uit H₂-koelers", "Q_{H_2}", "kW", r"@n\cdot(@pak-@e102)",
       "Som van de koelvermogens van de pakketkoeler en E-102.", n="n", pak="Q_pak_K101", e102="Q_E102")
+    f("Q_E201_max", r["Q_E201_max"], "ITM-restwarmte bereikbaar via E-201", "Q_{E201,max}", "kW", r"@s\cdot @itm",
+      "De luchtkoelers zitten direct op het ITM-circuit. Alleen met E-201 bijgeschakeld (XV-201) kan de ITM-restwarmte "
+      "naar het TW-circuit; staat E-201 uit, dan gaat ze via de luchtkoelers naar buiten.", s="i.e201_aan", itm="Q_ITM_tot")
     if i.h2_warmteterugwinning:
-        f("Q_bron", tussen["Q_bron"], "Beschikbaar bronvermogen", "Q_{bron}", "kW", "@itm+@h2",
-          "Dit scenario gebruikt zowel de ITM-restwarmte als de warmte van de H₂-koelers.", itm="Q_ITM_tot", h2="Q_H2_tot")
+        f("Q_bron", tussen["Q_bron"], "Beschikbaar bronvermogen", "Q_{bron}", "kW", "@e201+@h2",
+          "Dit scenario gebruikt de ITM-restwarmte via E-201 en de warmte van de H₂-koelers.", e201="Q_E201_max", h2="Q_H2_tot")
     else:
-        f("Q_bron", tussen["Q_bron"], "Beschikbaar bronvermogen", "Q_{bron}", "kW", "@itm",
-          "De industriewarmte-opstelling wint warmte uit het ITM-koelcircuit. De H₂-koelers hebben externe koeling.", itm="Q_ITM_tot")
+        f("Q_bron", tussen["Q_bron"], "Beschikbaar bronvermogen", "Q_{bron}", "kW", "@e201",
+          "De industriewarmte-opstelling wint warmte uit het ITM-koelcircuit via E-201. De H₂-koelers hebben externe koeling.",
+          e201="Q_E201_max")
 
     for veld, temperatuur, toelichting in (
         ("T_tw_a", "T_kc_uit", "De warme aanvoer neemt via E-201 warmte uit ITM op."),
@@ -469,9 +476,11 @@ def warmtestappen(boek, r, tussen):
         boek.stilstand("Q_H2_TW", WARMTEMETRIEKEN["Q_H2_TW"], "Q_{H_2,TW}", "kW",
                        uitleg="In de industriewarmte-opstelling gaat H₂-koelwarmte naar de externe koeling.")
     f("Q_E201", r["Q_E201"], WARMTEMETRIEKEN["Q_E201"], "Q_{E201}", "kW", "@afname-@h2",
-      "E-201 levert uit ITM het deel van de TW-vraag dat overblijft na bijdrage van de H₂-koelers.", afname="Q_TW", h2="Q_H2_TW")
+      "E-201 levert uit ITM het deel van de TW-vraag dat overblijft na bijdrage van de H₂-koelers. "
+      "Met E-201 uit is dat nul.", afname="Q_TW", h2="Q_H2_TW")
     f("Q_AK", r["Q_AK"], WARMTEMETRIEKEN["Q_AK"], "Q_{AK}", "kW", "@itm-@e201",
-      "De luchtkoelers voeren de restwarmte af die E-201 overlaat.", itm="Q_ITM_tot", e201="Q_E201")
+      "De luchtkoelers zitten direct op het ITM-circuit en voeren de restwarmte af die E-201 overlaat.",
+      itm="Q_ITM_tot", e201="Q_E201")
     f("m_tw", r["m_tw"], "Debiet hoofdkring TW", r"\dot m_{TW}", "kg/s", r"\frac{@q}{@cp(@ta-@tr)}",
       "Voor een groter afgenomen vermogen is bij dit temperatuurverschil meer circulatiedebiet nodig.",
       q="Q_TW", cp="cpw", ta="T_tw_a", tr="T_tw_r")
@@ -492,8 +501,16 @@ def warmtestappen(boek, r, tussen):
       r"\frac{@q}{(@m/3600)(@uit-@ret)}", "Het model leidt de warmtecapaciteit af uit de nominale warmte en het ITM-debiet.",
       q="Q_ITM_EOL", m="m_kc_ds", uit="i.T_kc_uit", ret="i.T_kc_retour")
     f("T_kc_naE201", r["T_kc_naE201"], "Temperatuur ITM-koelmiddel na E-201", "T_{A2}", "°C",
-      r"@t-\frac{@Q/@n}{(@m/3600)@cp}", "E-201 onttrekt per actieve unit dit deel van de ITM-restwarmte.",
+      r"@t-\frac{@Q/@n}{(@m/3600)@cp}", "E-201 onttrekt per actieve unit dit deel van de ITM-restwarmte. "
+      "XV-201 stuurt het hele ITM-debiet door E-201.",
       t="i.T_kc_uit", Q="Q_E201", n="n", m="m_kc_ds", cp="cp_kc")
+    if i.e201_aan:
+        f("T_kc_AK_in", r["T_kc_AK_in"], "Temperatuur ITM-koelmiddel de luchtkoelers in", "T_{A3}", "°C", "@t",
+          "Met E-201 aan komt het koelmiddel uit E-201 (A2) bij de luchtkoelers. De omloop A0 is dicht.", t="T_kc_naE201")
+    else:
+        f("T_kc_AK_in", r["T_kc_AK_in"], "Temperatuur ITM-koelmiddel de luchtkoelers in", "T_{A3}", "°C", "@t",
+          "Met E-201 uit gaat het koelmiddel via de omloop A0 met de ITM-uitlaattemperatuur direct naar de luchtkoelers.",
+          t="i.T_kc_uit")
     f("chk_p5", r["chk_p5"], WARMTEMETRIEKEN["chk_p5"], r"\Delta Q", "kW",
       "@itm+@h2+@w1+@w2-@net-@ind-@ak",
       "Vergelijk de toevoer van warmte en compressorvermogen met de levering en de warmteafvoer.",

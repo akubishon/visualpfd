@@ -59,6 +59,7 @@ class Invoer:
     net_aan: bool = True        # warmtenet neemt warmte af
     wp_aan: bool = True         # warmtepomp WP-201 in bedrijf
     h2_warmteterugwinning: bool = True  # H₂-koelers aangesloten op TW
+    e201_aan: bool = True       # E-201 bijgeschakeld via XV-201; uit: ITM-circuit via omloop A0 direct naar AK
     # O2-lijn
     T_O2_uit: float = 70.0
     P_O2_uit: float = 0.1
@@ -84,13 +85,15 @@ class Invoer:
     eta_P101: float = 0.5
     T_kw_in: float = 20.0
     T_kw_uit: float = 30.0
-    # ITM-koelcircuit: gesloten circuit per unit (datasheet, standaard luchtgekoeld, EOL)
+    # ITM-koelcircuit: gesloten circuit per unit (datasheet, standaard luchtgekoeld, EOL).
+    # De luchtkoelers AK zitten direct op de ITM: ITM → XV-201 → AK → ITM.
     T_kc_uit: float = 54.5      # °C uit ITM (outlet)
     T_kc_retour: float = 48.0   # °C terug naar ITM (inlet)
     m_kc_ds: float = 278814.0   # kg/h per unit, 62/38 water/CoolFlow DTX
     P_kc: float = 4.4           # barg
-    # warmteterugwinning: één gesloten koelwatercircuit TW langs de units. Daarop: E-201 ×8 (ITM-circuit) en de
-    # H2-koelers (pakketkoeler K-101 + E-102). Centraal: E-204 (net direct), WP-201 (net), WP-202 (industrie)
+    # warmteterugwinning: één gesloten koelwatercircuit TW langs de units. Daarop: E-201 ×8 (tussenstuk in het
+    # ITM-circuit, bij te schakelen met driewegklep XV-201) en de H2-koelers (pakketkoeler K-101 + E-102).
+    # Centraal: E-204 (net direct), WP-201 (net), WP-202 (industrie)
     dT_E201: float = 3.0        # K, temperatuurverschil platenwisselaar E-201 (ITM-circuit → TW)
     T_net_aanvoer: float = 70.0
     T_net_retour: float = 40.0
@@ -134,17 +137,20 @@ def schaal(i: Invoer) -> Invoer:
 
 def warmteketen(i: Invoer, r: dict, COP, COP2, hw, *, tussenstappen=None) -> dict:
     """Restwarmte → warmtenet en industrie, voor de hele installatie (n units).
-    Per unit: ITM-circuit (gesloten) → E-201 → luchtkoeler AK (trim/back-up) → ITM, en de H2-koelers
-    (pakketkoeler K-101 + E-102). Beide geven hun warmte af aan één gesloten koelwatercircuit TW.
-    Centraal op TW: E-204 (net direct) → E-202 (verdamper WP-201) ∥ E-206 (verdamper WP-202).
+    Per unit loopt het gesloten ITM-circuit direct naar de luchtkoeler AK en terug: ITM → XV-201 → AK → ITM.
+    De platenwisselaar E-201 is een tussenstuk dat driewegklep XV-201 bijschakelt (i.e201_aan). Aan: het ITM-circuit
+    stroomt ITM → XV-201 → E-201 → AK → ITM en AK koelt alleen wat E-201 overlaat. Uit: alles gaat via de omloop A0
+    direct naar AK. E-201 en de H2-koelers (pakketkoeler K-101 + E-102) geven hun warmte af aan één gesloten
+    koelwatercircuit TW. Centraal op TW: E-204 (net direct) → E-202 (verdamper WP-201) → E-206 (verdamper WP-202).
     hw(T): enthalpie water in kJ/kg."""
     n = i.n_units
     nan = float("nan")
     Q_ITM_tot = n * i.Q_ITM_EOL
+    Q_E201_max = Q_ITM_tot if i.e201_aan else 0.0                   # E-201 uit: ITM-warmte alleen via AK
     Q_H2_tot = n * (r["Q_pak_K101"] - r["Q_E102"])          # pakketkoeler + E-102 → TW
     T_tw_a, T_tw_r = i.T_kc_uit - i.dT_E201, i.T_kc_retour - i.dT_E201
     Q_H2_beschikbaar = Q_H2_tot if i.h2_warmteterugwinning else 0.0
-    Q_bron = Q_ITM_tot + Q_H2_beschikbaar                            # warmte die TW kan leveren
+    Q_bron = Q_E201_max + Q_H2_beschikbaar                           # warmte die TW kan leveren
     # industrie via WP-202 (verdampt op TW, condenseert boven de industrie-aanvoer)
     f_L2 = 1 - 1 / COP2 if COP2 and COP2 > 1 else nan
     Q_ind, begrensd = max(i.Q_ind, 0.0), False
@@ -187,27 +193,33 @@ def warmteketen(i: Invoer, r: dict, COP, COP2, hw, *, tussenstappen=None) -> dic
         T_aanvoer = i.T_net_aanvoer
     Q_TW = Q_E204 + Q_L + Q_L2                               # door TW afgenomen
     Q_H2_TW = min(Q_H2_beschikbaar, Q_TW)                            # H2-warmte gaat eerst; overschot via E-103/koelwater
-    Q_E201 = Q_TW - Q_H2_TW                                  # via alle E-201's uit de ITM-circuits
+    Q_E201 = Q_TW - Q_H2_TW                                  # via alle E-201's uit de ITM-circuits (0 als E-201 uit)
     Q_AK = Q_ITM_tot - Q_E201                                # rest via de luchtkoelers
     h_tw_aan, h_tw_ret = hw(T_tw_a), hw(T_tw_r)
     cpw = (h_tw_aan - h_tw_ret) / (T_tw_a - T_tw_r)
     m_tw = Q_TW / (cpw * (T_tw_a - T_tw_r)) if Q_TW > 0 else 0.0     # kg/s
     T_tw_tussen = T_tw_a - Q_E204 / (m_tw * cpw) if m_tw > 0 else T_tw_a
     T_tw_naE202 = T_tw_tussen - Q_L / (m_tw * cpw) if m_tw > 0 else T_tw_tussen   # E-202 → E-206 in serie
-    # ITM-circuit per unit (datasheet-debiet schaalt met de last, temperaturen vast)
+    # ITM-circuit per unit (datasheet-debiet schaalt met de last, temperaturen vast).
+    # XV-201 stuurt het hele debiet door E-201 (A1 → A2) of via de omloop A0; daarna samen (A3) naar AK.
     f = r.get("_f_last", 1.0)
     m_kc_unit = i.m_kc_ds * f                                 # kg/h
+    m_kc_E201 = m_kc_unit if i.e201_aan else 0.0              # A1/A2: door E-201
+    m_kc_omloop = m_kc_unit - m_kc_E201                       # A0: omloop direct naar AK
     cp_kc = i.Q_ITM_EOL / (m_kc_unit / 3600 * (i.T_kc_uit - i.T_kc_retour)) if m_kc_unit > 0 else nan
-    T_kc_naE201 = i.T_kc_uit - (Q_E201 / n) / (m_kc_unit / 3600 * cp_kc) if m_kc_unit > 0 else i.T_kc_uit
+    T_kc_naE201 = i.T_kc_uit - (Q_E201 / n) / (m_kc_E201 / 3600 * cp_kc) if m_kc_E201 > 0 else i.T_kc_uit
+    T_kc_AK_in = T_kc_naE201 if m_kc_E201 > 0 else i.T_kc_uit   # A3: ITM-koelmiddel de luchtkoeler in
     Q_net = Q_E204 + Q_H
-    r.update(Q_ITM_tot=Q_ITM_tot, Q_H2_tot=Q_H2_tot, Q_H2_TW=Q_H2_TW, Q_H2_unit=Q_H2_tot / n, Q_TW=Q_TW,
+    r.update(Q_ITM_tot=Q_ITM_tot, Q_E201_max=Q_E201_max, Q_H2_tot=Q_H2_tot, Q_H2_TW=Q_H2_TW, Q_H2_unit=Q_H2_tot / n,
+             Q_TW=Q_TW,
              T_tw_a=T_tw_a, T_tw_r=T_tw_r, T_tw_tussen=T_tw_tussen, T_tw_naE202=T_tw_naE202, m_tw=m_tw,
              m_tw_H2_unit=(Q_H2_TW / n) / (cpw * (T_tw_a - T_tw_r)) * 3600 if Q_H2_TW > 0 else 0.0,
              T_E204=T_E204, E204_uit=E204_uit, Q_E201=Q_E201, Q_AK=Q_AK, Q_adiabatisch=Q_AK, Q_E204=Q_E204, r_E204=r_E204, Q_L=Q_L, Q_H=Q_H,
              W_K201=W_K201, COP=COP, Q_net=Q_net, m_net_th=m_net * 3.6, T_aanvoer=T_aanvoer,
              Q_ind=Q_ind, Q_E205=Q_ind, ind_begrensd=begrensd, Q_L2=Q_L2, W_K202=W_K202,
-             COP2=COP2 if Q_ind > 0 else nan, m_ind_th=m_ind, m_kc_unit=m_kc_unit, cp_kc=cp_kc,
-             T_kc_naE201=T_kc_naE201, Q_warmte_nuttig=Q_net + Q_ind)
+             COP2=COP2 if Q_ind > 0 else nan, m_ind_th=m_ind, m_kc_unit=m_kc_unit, m_kc_E201=m_kc_E201,
+             m_kc_omloop=m_kc_omloop, cp_kc=cp_kc, T_kc_naE201=T_kc_naE201, T_kc_AK_in=T_kc_AK_in,
+             Q_warmte_nuttig=Q_net + Q_ind)
     if tussenstappen is not None:
         tussenstappen.update(Q_bron=Q_bron, Qb=Qb, f_L2=f_L2, cpw=cpw,
                              h_ind_aan=h_ind_aan, h_ind_ret=h_ind_ret, h_net_aan=h_net_aan,
@@ -616,16 +628,18 @@ def kies_dn(d_min_mm):
 
 
 def ontwerppunt(i: Invoer) -> Invoer:
-    """Dimensioneren op vollast met warmtenet en warmtepomp in bedrijf."""
-    return replace(i, belasting=100.0, net_aan=True, wp_aan=True)
+    """Dimensioneren op vollast met warmtenet, warmtepomp en E-201 in bedrijf."""
+    return replace(i, belasting=100.0, net_aan=True, wp_aan=True, e201_aan=True)
 
 
 def leidingen(i: Invoer = None, *, gekozen_configuratie=False) -> list:
     """Minimale binnendiameter per leiding: d_min = √(4·V̇ / (π·v_max)), V̇ = ṁ/ρ.
-    Ontwerppunt = vollast (S9: maximale recycle), stofeigenschappen uit CoolProp."""
+    Ontwerppunt = vollast (S9: maximale recycle), stofeigenschappen uit CoolProp.
+    De ITM-circuitleidingen A0 (omloop), A1 en A2 (door E-201) moeten elk het hele ITM-debiet kunnen voeren:
+    XV-201 stuurt alles door E-201 of alles door de omloop."""
     import math
     i = i or Invoer()
-    d = replace(i, belasting=100.0) if gekozen_configuratie else ontwerppunt(i)
+    d = replace(i, belasting=100.0, e201_aan=True) if gekozen_configuratie else ontwerppunt(i)
     r = coolprop(d)
     n = d.n_units
     bar = druk_pa
@@ -673,8 +687,11 @@ def leidingen(i: Invoer = None, *, gekozen_configuratie=False) -> list:
         ("S16", "P-101 → ITM (condensaat direct)", "condensaat (UPW)", U, r["m_cond"], w(d.T_KO), "pers", d.T_KO, d.P_ITM_voed),
         ("S17", "V-103 → K-102", "O₂ + damp", U, r["m_gas"], gas_o2(d.T_KO, d.P_O2_uit, r["m_O2"], r["m_v"]), "O2", d.T_KO, d.P_O2_uit),
         ("S18", "K-102 → RWZI", "O₂ + damp", U, r["m_gas"], gas_o2(r["T_S18"], d.P_RWZI, r["m_O2"], r["m_v"]), "O2", r["T_S18"], d.P_RWZI),
-        ("A", "ITM-circuit uit ITM → E-201", "water/CoolFlow DTX 62/38", U, kc, d.rho_kc, "pers", d.T_kc_uit, d.P_kc),
+        ("A", "ITM-circuit uit ITM → driewegklep XV-201", "water/CoolFlow DTX 62/38", U, kc, d.rho_kc, "pers", d.T_kc_uit, d.P_kc),
+        ("A0", "ITM-circuit omloop XV-201 → luchtkoeler AK (E-201 uit)", "water/CoolFlow DTX 62/38", U, kc, d.rho_kc, "pers", d.T_kc_uit, d.P_kc),
+        ("A1", "ITM-circuit XV-201 → E-201 (E-201 aan)", "water/CoolFlow DTX 62/38", U, kc, d.rho_kc, "pers", d.T_kc_uit, d.P_kc),
         ("A2", "ITM-circuit E-201 → luchtkoeler AK", "water/CoolFlow DTX 62/38", U, kc, d.rho_kc, "pers", r["T_kc_naE201"], d.P_kc),
+        ("A3", "ITM-circuit samenkomst A0/A2 → luchtkoeler AK", "water/CoolFlow DTX 62/38", U, kc, d.rho_kc, "pers", r["T_kc_AK_in"], d.P_kc),
         ("B", "ITM-circuit luchtkoeler AK → ITM", "water/CoolFlow DTX 62/38", U, kc, d.rho_kc, "pers", d.T_kc_retour, d.P_kc),
         ("TW", "Koelwatercircuit aftakking per E-201", "water", U, (tw - n * r["m_tw_H2_unit"]) / n, w(r["T_tw_a"]), "pers", r["T_tw_a"], None),
         ("TW-H", "Koelwatercircuit aftakking per H₂-koelers (K-101 + E-102)", "water", U, r["m_tw_H2_unit"], w(r["T_tw_a"]), "pers", r["T_tw_a"], None),

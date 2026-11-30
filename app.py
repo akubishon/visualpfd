@@ -109,6 +109,8 @@ BEDRIJF_STANDAARD = dict(
 S = st.session_state
 S.setdefault("opstelling", "industrie")
 S.setdefault("proces", asdict(BASIS))
+for _veld, _waarde in asdict(BASIS).items():      # nieuwe invoervelden (zoals e201_aan) in een lopende sessie
+    S.proces.setdefault(_veld, _waarde)
 S.setdefault("bedrijf", dict(maximale_afname=True, industrie_vraag=BASIS.Q_ind, warmtenet_vraag=BASIS.Q_ind))
 S.setdefault("uur", 0)
 S.setdefault("_laatste_tik", 0.0)
@@ -227,6 +229,9 @@ with st.sidebar:
         c2.selectbox("Tempo", list(SNELHEID), key="snelheid")
         st.slider("Ga naar uur", 0, 23, value=S.uur, key="uur_kies",
                   on_change=lambda: S.update(uur=int(S.uur_kies), _laatste_tik=time.time()))
+    st.toggle("E-201 bijgeschakeld (warmteterugwinning)", **bind("proces", "e201_aan"),
+              help="De luchtkoelers AK zitten direct op het ITM-circuit. Aan: driewegklep XV-201 stuurt het "
+                   "ITM-koelmiddel eerst door E-201 (warmte naar TW). Uit: omloop A0, alles via de luchtkoelers.")
     with st.expander("Inzet en beschikbaarheid"):
         st.radio("Inzet units", ["Bijschakelen", "Gelijk verdelen"], key="strategie", horizontal=True)
         st.slider("Minimale last per unit [%]", 5.0, 50.0, step=1.0, key="min_unit", format="%.0f")
@@ -276,6 +281,9 @@ def toon_controles(r, invoer):
         return
     i = r["i"]
     meldingen = []
+    if not i.e201_aan:
+        meldingen.append("E-201 staat uit: XV-201 stuurt het ITM-koelmiddel via de omloop A0 direct naar de "
+                         "luchtkoelers AK. De ITM-restwarmte gaat naar buiten.")
     if abs(r["chk_p5"]) > 1e-3:
         meldingen.append("De warmteketen sluit niet op dit bedrijfspunt.")
     if i.T_KO > 40:

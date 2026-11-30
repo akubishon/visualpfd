@@ -28,10 +28,13 @@ APPARATEN = {
     "v102": ("V-102 · Hogedrukbuffer", "V-102 buffert de geproduceerde waterstof vóór levering aan het backbone-net.", ("V_V102",), ()),
     "pcv101": ("PCV-101 · Drukregelklep", "De drukregelklep levert H₂ op de opgegeven backbone-druk.", (), ()),
     "fv101": ("FV-101 · Recycleklep", "Bij onvoldoende productiedebiet gaat een deel van de H₂ terug naar de zuigzijde van K-101.", (), ()),
-    "e201": ("E-201 · Platenwisselaar", "ITM-koelmiddel geeft warmte af aan het TW-water. Beide media stromen aan hun eigen kant van de platen.",
+    "xv201": ("XV-201 · Driewegklep", "Schakelt E-201 bij of af. Aan: het ITM-koelmiddel stroomt via A1 door E-201 en daarna naar "
+              "de luchtkoelers. Uit: het gaat via de omloop A0 direct naar de luchtkoelers.", ("A1.kg_h", "A0.kg_h"), ()),
+    "e201": ("E-201 · Platenwisselaar", "Tussenstuk in het ITM-circuit voor warmteterugwinning, bijgeschakeld met XV-201. Het ITM-koelmiddel "
+             "geeft warmte af aan het TW-water. Beide media stromen aan hun eigen kant van de platen.",
              ("Q_E201",), ("T_kc_uit", "T_kc_retour")),
-    "ak": ("AK · Luchtkoelers", "Het ITM-koelmiddel uit E-201 gaat via de luchtkoelers terug naar de ITM-units. De luchtkoelers voeren het overschot af.",
-           ("Q_AK",), ("T_kc_retour",)),
+    "ak": ("AK · Luchtkoelers", "De luchtkoelers zitten direct op het ITM-circuit en koelen het koelmiddel terug naar de ITM-retourtemperatuur. "
+           "Met E-201 aan voeren ze alleen af wat E-201 overlaat.", ("Q_AK",), ("T_kc_retour",)),
     "e204": ("E-204 · Voorverwarmer", "TW-water verwarmt de warmtenetretour vóór de condensor van WP-201.", ("Q_E204",),
              ("T_net_retour", "T_E204_uit")),
     "e202": ("E-202 · Verdamper WP-201", "Koudemiddel verdampt aan de lage-drukzijde door warmte uit het TW-water op te nemen.", ("Q_L",), ()),
@@ -65,6 +68,7 @@ APPARATEN = {
     "t_na": ("Warmtenetaanvoer", "Het warme netwater stroomt naar de afnemers.", (), ("T_net_aanvoer",)),
     "t_nr": ("Warmtenetretour", "Het afgekoelde netwater keert terug naar de voorverwarmer.", (), ("T_net_retour",)),
     "j_s9": ("H₂-splitsing", "Hier splitst het debiet in levering en recycle.", (), ()),
+    "j_ak": ("Samenkomst vóór AK", "De omloop A0 en de terugloop A2 uit E-201 komen samen en gaan als A3 de luchtkoelers in.", (), ()),
     "j_twa": ("TW-aanvoerverzamelpunt", "De warme takken van E-201 en de H₂-koelers komen samen.", (), ()),
     "j_twr": ("TW-retourverdeling", "Het afgekoelde water splitst naar E-201 en de H₂-koelers.", (), ()),
 }
@@ -75,33 +79,18 @@ GROEPSLEDEN = {
     "wp201": ("e202", "e203", "k201", "tv201"), "wp202": ("e205", "e206", "k202", "tv202"),
 }
 
-# Losse labels en gekleurde poortmarkeringen zijn losse cellen in de bron.
-# Koppel ze aan hun apparaat zodat ze met het symbool meebewegen.
-BIJLAGEN = {
-    "industrie": {
-        "pkk101": (9, (7, 8)), "e102": (14, (12, 13)), "e103": (None, (16, 17, 18, 19)),
-        "e201": (38, (34, 35, 36, 37)), "e205": (50, (42, 43, 44, 45)), "e206": (51, (46, 47, 48, 49)),
-        "k202": (52, ()), "tv202": (53, ()), "e101": (None, (64, 65, 66, 67)), "pkk102": (72, (70, 71)),
-    },
-    "warmtenet": {
-        "pkk101": (11, (7, 8, 9, 10)), "e102": (18, (14, 15, 16, 17)), "e103": (None, (20, 21, 22, 23)),
-        "e201": (41, (37, 38, 39, 40)), "e204": (49, (45, 46, 47, 48)), "e203": (60, (52, 53, 54, 55)),
-        "e202": (61, (56, 57, 58, 59)), "k201": (62, ()), "tv201": (63, ()),
-        "e205": (77, (69, 70, 71, 72)), "e206": (78, (73, 74, 75, 76)),
-        "k202": (79, ()), "tv202": (80, ()), "e101": (None, (101, 102, 103, 104)), "pkk102": (109, (107, 108)),
-    },
-}
-
+# Losse labels (lbl_<apparaat>) en gekleurde poortmarkeringen (<apparaat>_m1, _m2, …) zijn losse cellen in de bron.
+# Koppel ze aan hun apparaat zodat ze met het symbool meebewegen. docs/pfd/maak_drawio.py geeft ze vaste ids.
 REFERENTIES = {
-    "industrie": {"_t29": "KW2-in", "_t30": "KW2-uit", "_t78": "KW1-in", "_t79": "KW1-uit"},
-    "warmtenet": {"_t33": "KW2-in", "_t34": "KW2-uit", "_t115": "KW1-in", "_t116": "KW1-uit",
-                  "_t90": "TWH1", "_t92": "TWH1"},
+    "ref_kw2_in": "KW2-in", "ref_kw2_uit": "KW2-uit", "ref_kw1_in": "KW1-in", "ref_kw1_uit": "KW1-uit",
+    "ref_twh1_naar": "TWH1", "ref_twh1_van": "TWH1",
 }
 
 ZONDER_LABEL = {
     ("k101", "pkk101"): "K101-uit", ("j_s9", "qc"): "S11-in",
     ("v102", "pcv101"): "V102-uit", ("j_s9", "fv101"): "S9-in",
     ("k102", "pkk102"): "K102-uit", ("e102", "pkk101"): "TWH-tussen",
+    ("j_ak", "ak"): "A3",
 }
 
 
@@ -110,26 +99,21 @@ def schema(opstelling):
     bestand = "PFD.drawio" if opstelling == "industrie" else "PFD-warmtenet.drawio"
     model = ElementTree.parse(PFD_MAP / bestand).find("./diagram[@id='pfd']/mxGraphModel")
     cellen = {cell.get("id"): cell for cell in model.findall("root/mxCell")}
-    if opstelling == "industrie":
-        wp_cellen, legenda, industrienoot = {"_wp58": "wp202"}, "_t104", "_t63"
-        cellen["_t33"].set("value", "H₂-koelers → externe koeling")
-    else:
-        wp_cellen, legenda, industrienoot = {"_wp68": "wp201", "_wp85": "wp202"}, "_t143", None
-    for oud, nieuw in wp_cellen.items():
-        cellen[oud].set("id", nieuw)
-        cellen[nieuw] = cellen.pop(oud)
-
+    if "noot_h2" in cellen:
+        cellen["noot_h2"].set("value", "H₂-koelers → externe koeling")
     labels = {}
     bijlagen = {}
-    for onderdeel, (label_nr, markeringen) in BIJLAGEN[opstelling].items():
-        hulp = [f"_m{nr}" for nr in markeringen]
-        if label_nr:
-            label = f"_t{label_nr}"
-            labels[label] = onderdeel
-            hulp.append(label)
-        bijlagen[onderdeel] = hulp
+    for cid in cellen:
+        eigenaar, markering = None, re.fullmatch(r"(\w+)_m\d+", cid)
+        if cid.startswith("lbl_"):
+            eigenaar = cid[4:]
+            labels[cid] = eigenaar
+        elif markering and markering[1] in cellen:
+            eigenaar = markering[1]
+        if eigenaar:
+            bijlagen.setdefault(eigenaar, []).append(cid)
 
-    referenties = REFERENTIES[opstelling]
+    referenties = {cid: stroom for cid, stroom in REFERENTIES.items() if cid in cellen}
     apparaten = {}
     for cid, (naam, uitleg, getallen, velden) in APPARATEN.items():
         if cid not in cellen:
@@ -160,15 +144,13 @@ def schema(opstelling):
     for cid, stroom in referenties.items():
         naam = stroom.replace("-in", " in").replace("-uit", " uit")
         cellen[cid].set("value", naam)
-        apparaten[cid] = dict(naam=naam, uitleg="Aansluiting van de waterkring.", getallen=(), velden=())
+        apparaten[cid] = dict(naam=naam, uitleg="Aansluiting van de waterkring.", getallen=(), velden=(), referentie=True)
     for cid in labels:
         cellen[cid].set("value", "")
-    verwijder = [legenda, "_t2"]
-    if industrienoot:
-        verwijder.append(industrienoot)
-    for cid in verwijder:
-        model.find("root").remove(cellen[cid])
-    cellen["_t1"].set("value", f"<b>PFD · {OPSTELLINGEN[opstelling]}</b>")
+    for cid in ("leg_noot", "subtitel", "noot_industrie"):
+        if cid in cellen:
+            model.find("root").remove(cellen[cid])
+    cellen["titel"].set("value", f"<b>PFD · {OPSTELLINGEN[opstelling]}</b>")
     for cid, cell in cellen.items():
         if cell.get("value", "").startswith("koudemiddel (WP-"):
             cell.set("value", "koudemiddel (warmtepompcircuit)")

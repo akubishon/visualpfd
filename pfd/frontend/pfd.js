@@ -124,6 +124,10 @@ function labelApparaat(eigenaar) {
             + (status === "In bedrijf" ? knopWaarde(getallen[0], {apparaat: eigenaar})
                 : '<span class="afwezig">' + ontsnapHtml(status) + "</span>");
     }
+    if (eigenaar === "xv201") {
+        const aan = state.args.data.waarden["i.e201_aan"]?.getal === 1;
+        return "<b>XV-201</b> driewegklep<br>" + (aan ? "E-201 aan" : "E-201 uit · omloop");
+    }
     let titel = naam;
     if (eigenaar === "itm") titel = "8 × " + naam;
     if (eigenaar === "v101" || eigenaar === "v102") {
@@ -150,7 +154,7 @@ function updateLabels() {
     }
     for (const [id, eigenaar] of Object.entries(blad.labels)) labels[id] = labelApparaat(eigenaar);
     for (const [id, apparaat] of Object.entries(blad.apparaten)) {
-        if (!id.startsWith("_t")) continue;
+        if (!apparaat.referentie) continue;
         labels[id] = stroomLabel(apparaat.naam.replace(/ (in|uit)$/, "-$1"), {
             toonDebiet: !apparaat.naam.endsWith(" uit"), toonDruk: false,
         });
