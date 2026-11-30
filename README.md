@@ -32,7 +32,8 @@ mengpunt en stroom S2 zijn vervallen.
 ## Warmteterugwinning: één gesloten koelwatercircuit
 Elke ITM-unit heeft een eigen, gesloten koelcircuit (datasheet EOL: 62/38 water/CoolFlow DTX, 278.814 kg/h,
 48 → 54,5 °C, 4,4 barg) dat standaard met luchtkoelers wordt gekoeld. Het schema is zo eenvoudig mogelijk gehouden:
-- **De luchtkoelers AK zitten direct op de ITM**: ITM → A → driewegklep XV-201 → AK → B → ITM.
+- **De luchtkoelers AK zitten direct op de ITM**: ITM → A → driewegklep XV-201 → AK → B → ITM. Elke unit heeft zijn
+  eigen AK; in de schema's staat AK apart getekend om te laten zien dat die koeling al loopt.
 - **E-201 is een tussenstuk dat we bijschakelen als we warmte willen terugwinnen.** XV-201 stuurt het ITM-koelmiddel
   dan via A1 door platenwisselaar E-201 en via A2 terug vóór de luchtkoelers; AK koelt alleen wat E-201 overlaat.
   Staat E-201 uit, dan gaat alles via de omloop A0 direct naar AK. A0 en A2 komen samen en gaan als A3 de
@@ -118,7 +119,8 @@ E-201 hangt als bij te schakelen tussenstuk aan driewegklep XV-201, met omloop A
 H₂-koelers op TW). Opnieuw maken na een modelwijziging: `python docs/pfd/maak_drawio.py` (schrijft beide bestanden en
 `stromen.json`; de visualpfd-app leest de cellen met vaste ids zoals `lbl_e201` en `e201_m1`).
 
-`docs/pfd/ITM-rekenblad-CoolProp-met-PFD.xlsx` is het Excel-rekenblad (CoolProp-add-in) met hetzelfde PFD als tekening.
+`docs/pfd/ITM-rekenblad-CoolProp-met-PFD.xlsx` is het Excel-rekenblad (versie 5, met de koudemiddelcontroles op K-202;
+CoolProp-add-in) met hetzelfde PFD als tekening.
 Ook daar zit AK direct op de ITM: op blad E-201 zet je E-201 bij of af (cel C15, XV-201, Ja/Nee). De stroomtabel kent
 A, A0, A1, A2, A3 en B. `docs/pfd/pas_rekenblad_aan.py` zet een oudere versie van het rekenblad op dezelfde manier om.
 

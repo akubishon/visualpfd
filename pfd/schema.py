@@ -33,8 +33,9 @@ APPARATEN = {
     "e201": ("E-201 · Platenwisselaar", "Tussenstuk in het ITM-circuit voor warmteterugwinning, bijgeschakeld met XV-201. Het ITM-koelmiddel "
              "geeft warmte af aan het TW-water. Beide media stromen aan hun eigen kant van de platen.",
              ("Q_E201",), ("T_kc_uit", "T_kc_retour")),
-    "ak": ("AK · Luchtkoelers", "De luchtkoelers zitten direct op het ITM-circuit en koelen het koelmiddel terug naar de ITM-retourtemperatuur. "
-           "Met E-201 aan voeren ze alleen af wat E-201 overlaat.", ("Q_AK",), ("T_kc_retour",)),
+    "ak": ("AK · Luchtkoelers", "Elke ITM-unit heeft zijn eigen luchtkoeler; hier staan ze apart getekend om te laten zien dat die "
+           "koeling al loopt. Ze koelen het koelmiddel terug naar de ITM-retourtemperatuur. Met E-201 aan voeren ze alleen af "
+           "wat E-201 overlaat.", ("Q_AK",), ("T_kc_retour",)),
     "e204": ("E-204 · Voorverwarmer", "TW-water verwarmt de warmtenetretour vóór de condensor van WP-201.", ("Q_E204",),
              ("T_net_retour", "T_E204_uit")),
     "e202": ("E-202 · Verdamper WP-201", "Koudemiddel verdampt aan de lage-drukzijde door warmte uit het TW-water op te nemen.", ("Q_L",), ()),

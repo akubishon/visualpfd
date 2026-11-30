@@ -453,14 +453,15 @@ def pas_aan(bron, doel):
 
     # ---- AK: direct op de ITM; in = A3 (A0 en A2 samen), uit = B
     ak.tekst("A1", "AK | Luchtkoelers direct op de ITM")
-    ak.tekst("D6", "Direct op de ITM: ontworpen op de volle ITM-warmte (ook met E-201 uit).", ak.stijl("D6"))
-    ak.tekst("A11", "De luchtkoelers zitten direct op het ITM-koelcircuit: ITM → A → XV-201 → AK → B → ITM. "
-                    "Met E-201 bijgeschakeld (E-201!C15) komt het koelmiddel via A2 uit E-201, anders via de omloop A0.",
+    ak.tekst("D6", "Zit in elke ITM-unit: ontworpen op de volle ITM-warmte (ook met E-201 uit).", ak.stijl("D6"))
+    ak.tekst("A11", "Elke ITM-unit heeft zijn eigen luchtkoeler; in het PFD staat AK apart getekend om te laten zien dat die "
+                    "koeling al loopt: ITM → A → XV-201 → AK → B → ITM. Met E-201 bijgeschakeld (E-201!C15) neemt E-201 het "
+                    "debiet af om warmte terug te winnen en komt het koelmiddel via A2 terug; anders via de omloop A0.",
              ak.stijl("D9"))
     for k in "BCDEFGHI":
         ak.cel(f"{k}11").set("s", "10")
     ak.samenvoegen("A11:I11")
-    ak.rij(11).set("ht", "30.75"), ak.rij(11).set("customHeight", "1")
+    ak.rij(11).set("ht", "46.5"), ak.rij(11).set("customHeight", "1")
     ak.tekst("A14", "A3")
     ak.formule("C14", "IF(A_m_kg_h=0,A_T_C,(A0_m_kg_h*A_T_C+A2_m_kg_h*A2_T_C)/A_m_kg_h)", T_A2)
     ak.formule("D14", "A_p_barg", p_A)
@@ -607,6 +608,7 @@ def pas_aan(bron, doel):
     tk.voeg_in_na(49, nieuwe_lijnen + nieuwe_labels)
     tk.voeg_in_na(74, [klep, stip, titel])
     tk.voeg_in_na(167, [stand])
+    tk.anker[74].find(f".//{q(DA, 't')}").text = "Luchtkoeler · in elke unit"   # AK zit in elke ITM-unit
     beschrijving = tk.anker[41]
     beschrijving.find(f".//{q(DA, 't')}").text = ("ITM-koelcircuit (AK direct op de ITM, E-201 bij te schakelen via XV-201), "
                                                   "TW-water en de koudemiddelkring van WP-202.")

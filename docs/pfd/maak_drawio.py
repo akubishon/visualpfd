@@ -10,7 +10,8 @@ H₂-lijn bovenaan, warmteterugwinning in het midden (boven de O₂-lijn), O₂-
 - Elke leiding is aan de apparaten vastgemaakt (bron → doel), zodat het schema bij verslepen blijft kloppen.
 - Bij elke stroom staan temperatuur, druk en massadebiet (kg/s, hele installatie = 8 units) als tekst
   op de lijn, in plaats van stroomvlaggetjes.
-- ITM-circuit: de luchtkoelers AK zitten direct op de ITM (ITM → XV-201 → AK → ITM). Platenwisselaar E-201 is een
+- ITM-circuit: de luchtkoelers AK zitten in elke ITM-unit; ze staan apart getekend om te laten zien dat die koeling
+  al loopt (ITM → XV-201 → AK → ITM). Platenwisselaar E-201 is een
   tussenstuk dat driewegklep XV-201 bijschakelt als we warmte terugwinnen: A1 → E-201 → A2, terug vóór AK.
   Staat E-201 uit, dan stroomt het ITM-koelmiddel via de omloop A0 direct naar AK.
 - Blad 2 bevat de stroomtabel met dezelfde waarden.
@@ -335,7 +336,7 @@ def itm_circuit(i, r):
     tekst(X201 + 86, YC, 90, 70, f"<b>E-201 ×8</b><br>{MW(r['Q_E201'])}<br>naar TW" if aan
           else "<b>E-201 ×8</b><br>uit (omloop)", "align=left;", cid="lbl_e201")
     shape("ak", "mxgraph.pid.misc.air_cooler", X_AK, Y_B - 30, 80, 60,
-          f"<b>AK ×8</b> luchtkoelers<br>direct op ITM · nu {MW(max(0.0, r['Q_AK']))}")
+          f"<b>AK ×8</b> luchtkoelers (in elke ITM-unit)<br>direct op ITM · nu {MW(max(0.0, r['Q_AK']))}")
     knoop("j_ak", XV, Y_B, C["kc"])
     m_kc, m_e201, m_omloop = r["m_kc_unit"], r["m_kc_E201"], r["m_kc_omloop"]
     edge("itm", (1, 270 / 420), "xv201", (0, .375), [], C["kc"], lab("A", i.T_kc_uit, i.P_kc, kgs(m_kc)))
