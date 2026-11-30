@@ -117,5 +117,9 @@ E-201 hangt als bij te schakelen tussenstuk aan driewegklep XV-201, met omloop A
 H₂-koelers op TW). Opnieuw maken na een modelwijziging: `python docs/pfd/maak_drawio.py` (schrijft beide bestanden en
 `stromen.json`; de visualpfd-app leest de cellen met vaste ids zoals `lbl_e201` en `e201_m1`).
 
+`docs/pfd/ITM-rekenblad-CoolProp-met-PFD.xlsx` is het Excel-rekenblad (CoolProp-add-in) met hetzelfde PFD als tekening.
+Ook daar zit AK direct op de ITM: op blad E-201 zet je E-201 bij of af (cel C15, XV-201, Ja/Nee). De stroomtabel kent
+A, A0, A1, A2, A3 en B. `docs/pfd/pas_rekenblad_aan.py` zet een oudere versie van het rekenblad op dezelfde manier om.
+
 `docs/pfd/PFD.pptx` is de PowerPoint-versie: het hele PFD, drie uitvergrote delen en de stroomtabel als bewerkbare tabellen.
 Opnieuw maken (Node.js en internet nodig voor de draw.io-viewer): `cd docs/pfd && npm install && npx playwright install chromium && node maak_pptx.js`.
