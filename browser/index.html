@@ -266,6 +266,7 @@ ol.stappen { margin: 8px 0; padding-left: 18px; display: grid; gap: 6px; font-si
       ['belasting', 'Belasting ITM', 10, 100, 1, '%', 0],
       ['m_min_pct', 'Min. debiet K-101 (turndown)', 10, 80, 1, '%', 0, 'daaronder recycle S9'],
       ['Q_ITM_EOL', 'Reject heat ITM per unit (EOL)', 1200, 2200, 10, 'kW', 0],
+      ['e201_aan', 'E-201 bijgeschakeld (XV-201)', null, null, null, '', 0, '', [[true, 'Ja · warmteterugwinning'], [false, 'Nee · omloop A0, alles via AK']]],
     ]],
     ['O₂-lijn', false, [
       ['T_O2_uit', 'T O₂-stroom uit ITM*', 55, 85, 1, '°C', 0],
@@ -369,8 +370,11 @@ ol.stappen { margin: 8px 0; padding-left: 18px; display: grid; gap: 6px; font-si
     ['S16', 's-o2', 'M 434 1100 H -45 V 330 H 120', [250, 1056], r => ({ m: r.m_cond, T: r.i.T_KO, p: r.i.P_ITM_voed })],
     ['S17', 's-o2', 'M 470 920 H 560', [530, 858], r => ({ m: r.m_gas, T: r.i.T_KO, p: r.i.P_O2_uit })],
     ['S18', 's-o2', 'M 620 920 H 760', [644, 858], r => ({ m: r.m_gas, T: r.T_S18, p: r.i.P_RWZI })],
-    ['A', 's-kc', 'M 225 420 V 468 H 260', [40, 570], r => ({ m: r.m_kc_unit, T: r.i.T_kc_uit, p: r.i.P_kc, unitless: true })],
-    ['A2', 's-kc', 'M 340 468 H 360 V 390', null, r => ({ m: r.m_kc_unit, T: r.T_kc_naE201 })],
+    ['A', 's-kc', 'M 250 410 H 271', [40, 570], r => ({ m: r.m_kc_unit, T: r.i.T_kc_uit, p: r.i.P_kc, unitless: true })],
+    ['A0', 's-kc', 'M 299 410 H 356', null, r => ({ m: r.m_kc_omloop, T: r.i.T_kc_uit })],
+    ['A1', 's-kc', 'M 285 424 V 450', null, r => ({ m: r.m_kc_E201, T: r.i.T_kc_uit })],
+    ['A2', 's-kc', 'M 340 468 H 360 V 414', null, r => ({ m: r.m_kc_E201, T: r.T_kc_naE201 })],
+    ['A3', 's-kc', 'M 360 406 V 390', null, r => ({ m: r.m_kc_unit, T: r.T_kc_AK_in })],
     ['B', 's-kc', 'M 270 360 H 250', null, r => ({ m: r.m_kc_unit, T: r.i.T_kc_retour, p: r.i.P_kc, unitless: true })],
     ['TW1', 's-tw', 'M 260 492 H 248 V 530 H 530 V 468 H 560', [380, 540], r => ({ tot: r.m_tw * 3600, T: r.T_tw_a, p: null })],
     ['TW2', 's-tw', 'M 640 468 H 730', null, r => ({ tot: r.m_tw * 3600, T: r.T_tw_tussen })],
@@ -410,7 +414,12 @@ ol.stappen { margin: 8px 0; padding-left: 18px; display: grid; gap: 6px; font-si
     'V-103': { draw: g => { el('rect', { x: 430, y: 356, width: 40, height: 124, rx: 20, class: 'eq' }, g); txt(424, 470, 'V-103', 'eqlbl', g, 'end'); } },
     'K-102': { draw: g => { el('polygon', { points: '560,356 620,368 620,392 560,404', class: 'eq' }, g); txt(590, 426, 'K-102', 'eqlbl', g); } },
     'P-101': { draw: g => { el('circle', { cx: 450, cy: 560, r: 16, class: 'eq' }, g); el('path', { d: 'M 442 552 L 462 560 L 442 568', fill: 'none', stroke: 'var(--ink)', 'stroke-width': 1.4 }, g); txt(450, 592, 'P-101', 'eqlbl', g); } },
-    'E-201': { draw: g => { el('rect', { x: 260, y: 450, width: 80, height: 60, rx: 3, class: 'eq' }, g); zig2(g, 260, 450); txt(300, 442, 'E-201 ×8', 'eqlbl', g); } },
+    'E-201': { draw: g => { el('rect', { x: 260, y: 450, width: 80, height: 60, rx: 3, class: 'eq' }, g); zig2(g, 260, 450); txt(322, 442, 'E-201 ×8', 'eqlbl', g); } },
+    'XV-201': { draw: g => {
+      el('polygon', { points: '273,402 297,418 297,402 273,418', class: 'eq' }, g);          // doorgang links-rechts
+      el('polygon', { points: '285,410 279,424 291,424', class: 'eq' }, g);                  // derde poort naar E-201
+      el('circle', { cx: 360, cy: 410, r: 3.5, fill: 'var(--kc)', stroke: 'none' }, g);      // samenkomst A0 + A2
+      txt(254, 440, 'XV-201', 'eqlbl', g, 'end'); } },
     'AK': { draw: g => { el('rect', { x: 270, y: 330, width: 160, height: 60, rx: 4, class: 'eq' }, g); [310, 352].forEach(cx => { el('circle', { cx, cy: 360, r: 16, class: 'eq' }, g); el('path', { d: `M ${cx - 12} 360 h 24 M ${cx} 348 v 24`, stroke: 'var(--muted)', 'pointer-events': 'none' }, g); }); txt(350, 322, 'Luchtkoelers AK ×8', 'eqlbl', g); } },
     'E-204': { draw: g => { el('rect', { x: 560, y: 450, width: 80, height: 60, rx: 3, class: 'eq' }, g); zig2(g, 560, 450); txt(600, 442, 'E-204', 'eqlbl', g); } },
     'E-202': { draw: g => { el('rect', { x: 730, y: 450, width: 80, height: 60, rx: 3, class: 'eq' }, g); zig2(g, 730, 450); txt(770, 442, 'E-202', 'eqlbl', g); } },
@@ -470,7 +479,8 @@ ol.stappen { margin: 8px 0; padding-left: 18px; display: grid; gap: 6px; font-si
     dyn.k102 = txt(528, 442, '', 'eqsub', LO, 'start');
     dyn.p101 = txt(450, 606, '', 'eqsub', LO);
     dyn.e201 = txt(300, 556, '', 'eqsub', LW);
-    dyn.ak = txt(290, 406, '', 'eqsub', LW);
+    dyn.ak = txt(436, 364, '', 'eqsub', LW, 'start');
+    dyn.xv = txt(254, 456, '', 'eqsub', LW, 'end');
     dyn.e204 = txt(600, 526, '', 'eqsub', LW);
     dyn.e206 = txt(980, 526, '', 'eqsub', LW);
     dyn.k202 = txt(950, 604, '', 'eqsub', LW, 'start');
@@ -576,8 +586,9 @@ ol.stappen { margin: 8px 0; padding-left: 18px; display: grid; gap: 6px; font-si
     dyn.e101.textContent = `Q1 ${nl(-r.Q_E101 * f, 0)} kW · koelwater`;
     dyn.k102.textContent = `${nl(r.T_uit_K102, 0)} → ${nl(r.T_S18, 0)} °C · E4 ${nl(r.W_K102 * f, 1)} kW`;
     dyn.p101.textContent = `E5 ${nl(r.W_P101 * f, 2)} kW`;
-    dyn.e201.textContent = `${nl(r.Q_E201 / 1000, 2)} MW naar TW`;
-    dyn.ak.textContent = r.Q_AK > 1 ? `${nl(r.Q_AK / 1000, 1)} MW` : 'trim · 0 MW';
+    dyn.e201.textContent = i.e201_aan === false ? 'uit · omloop A0' : `${nl(r.Q_E201 / 1000, 2)} MW naar TW`;
+    dyn.ak.textContent = `${nl(Math.max(r.Q_AK, 0) / 1000, 1)} MW`;
+    dyn.xv.textContent = i.e201_aan === false ? 'E-201 uit' : 'E-201 aan';
     dyn.e204.textContent = `${nl(r.Q_E204 / 1000, 1)} MW`;
     dyn.e206.textContent = r.Q_ind > 0 ? `${nl(r.Q_L2 / 1000, 1)} MW` : 'uit';
     dyn.k202.textContent = r.Q_E205 > 0 ? `${nl(r.W_K202, 0)} kW` : '';
@@ -621,8 +632,9 @@ ol.stappen { margin: 8px 0; padding-left: 18px; display: grid; gap: 6px; font-si
       'V-103': ['V-103 KO-drum', [['Condensaat S15', nl(r.m_cond * f, 1) + ' kg/h'], ['Damp mee S17', nl(r.m_v * f, 1) + ' kg/h'], ['Damp in gas', nl(r.m_v / r.m_gas * 100, 2) + ' %']]],
       'K-102': ['K-102 O₂-compressorpakket', [['Drukverhouding', nl((i.P_RWZI + 1.013) / (i.P_O2_uit + 1.013), 2)], ['T uit compressor', nl(r.T_uit_K102, 1) + ' °C'], ['Vermogen E4' + u, nl(r.W_K102 * f, 1) + ' kW'], ['Pakketkoeler' + u, nl(r.Q_pak_K102 * f, 1) + ' kW'], ['Warmte mee naar RWZI' + u, nl(r.Q_O2_RWZI * f, 1) + ' kW'], ...(r.T_dauw_S18 != null ? [['Dauwpunt S18', nl(r.T_dauw_S18, 1) + ' °C']] : [])]],
       'P-101': ['P-101 condensaatpomp', [['Debiet', nl(r.m_cond * f, 1) + ' kg/h'], ['Vermogen E5' + u, nl(r.W_P101 * f, 3) + ' kW'], ['Naar', 'direct de eigen ITM-unit in (S16, UPW)'], ['Bespaart UPW-suppletie', nl(r.m_cond * f, 0) + ' kg/h']]],
-      'E-201': ['E-201 ×8 platenwisselaar ITM-circuit → koelwatercircuit TW', [['Per unit', nl(r.Q_E201 / n, 0) + ' kW'], ['Totaal', nl(r.Q_E201, 0) + ' kW'], ['ITM-circuit (gesloten)', `${nl(i.T_kc_uit, 1)} → ${nl(r.T_kc_naE201, 1)} °C`], ['Koelwatercircuit TW', `${nl(r.T_tw_r, 1)} → ${nl(r.T_tw_a, 1)} °C`], ['ΔT wisselaar', nl(i.dT_E201, 1) + ' K'], ['Debiet ITM-circuit per unit', nl(r.m_kc_unit, 0) + ' kg/h'], ['Medium', '62/38 water/CoolFlow DTX, ' + nl(i.P_kc, 1) + ' barg']]],
-      'AK': ['Luchtkoelers AK ×8 (standaard ITM-koeling)', [['Functie', 'trim en back-up na E-201'], ['Warmte naar buiten', nl(r.Q_AK, 0) + ' kW'], ['ITM-circuit', `${nl(r.T_kc_naE201, 1)} → ${nl(i.T_kc_retour, 1)} °C`], ['cp volgens datasheet', nl(r.cp_kc, 2) + ' kJ/kg·K'], ['Datasheet EOL', '278.814 kg/h · 48 → 54,5 °C · 4,4 barg']]],
+      'XV-201': ['XV-201 ×8 driewegklep: E-201 bij of af', [['Stand', i.e201_aan === false ? 'E-201 uit: omloop A0 direct naar AK' : 'E-201 aan: eerst door E-201, dan AK'], ['Door E-201 (A1 → A2)' + u, nl(r.m_kc_E201 * f, 0) + ' kg/h'], ['Omloop A0' + u, nl(r.m_kc_omloop * f, 0) + ' kg/h'], ['Naar AK (A3)', nl(r.T_kc_AK_in, 1) + ' °C']]],
+      'E-201': ['E-201 ×8 platenwisselaar: bij te schakelen tussenstuk ITM-circuit → koelwatercircuit TW', [['Stand', i.e201_aan === false ? 'uit (omloop A0)' : 'aan (XV-201)'], ['Per unit', nl(r.Q_E201 / n, 0) + ' kW'], ['Totaal', nl(r.Q_E201, 0) + ' kW'], ['ITM-circuit (gesloten)', i.e201_aan === false ? 'geen stroming' : `${nl(i.T_kc_uit, 1)} → ${nl(r.T_kc_naE201, 1)} °C`], ['Koelwatercircuit TW', `${nl(r.T_tw_r, 1)} → ${nl(r.T_tw_a, 1)} °C`], ['ΔT wisselaar', nl(i.dT_E201, 1) + ' K'], ['Debiet ITM-circuit per unit', nl(r.m_kc_unit, 0) + ' kg/h'], ['Medium', '62/38 water/CoolFlow DTX, ' + nl(i.P_kc, 1) + ' barg']]],
+      'AK': ['Luchtkoelers AK ×8 (standaard ITM-koeling, direct op de ITM)', [['Functie', 'voert af wat E-201 niet afneemt; met E-201 uit alle ITM-warmte'], ['Warmte naar buiten', nl(r.Q_AK, 0) + ' kW'], ['ITM-circuit', `${nl(r.T_kc_AK_in, 1)} → ${nl(i.T_kc_retour, 1)} °C`], ['cp volgens datasheet', nl(r.cp_kc, 2) + ' kJ/kg·K'], ['Datasheet EOL', '278.814 kg/h · 48 → 54,5 °C · 4,4 barg']]],
       'E-204': ['E-204 directe voorverwarming warmtenet', [['Warmte', nl(r.Q_E204, 0) + ' kW'], ['Netwater', `${nl(i.T_net_retour, 0)} → ${nl(i.T_E204_uit, 1)} °C`], ['Koelwatercircuit TW', `${nl(r.T_tw_a, 1)} → ${nl(r.T_tw_tussen, 1)} °C`], ['ΔT inlaatzijde (meestroom)', nl(r.T_tw_a - i.T_net_retour, 1) + ' K'], ['ΔT uitlaatzijde', nl(r.T_tw_tussen - i.T_E204_uit, 1) + ' K']]],
       'E-202': ['E-202 verdamper WP-201', [['Warmte Q7', nl(r.Q_L, 0) + ' kW'], ['Koelwatercircuit TW', `${nl(r.T_tw_tussen, 1)} → ${nl(r.T_tw_naE202, 1)} °C`], ['Verdampen bij', nl(r.T_tw_r - i.dT_min, 1) + ' °C']]],
       'E-206': ['E-206 verdamper WP-202 (industrie)', [['Warmte', nl(r.Q_L2, 0) + ' kW'], ['Koelwatercircuit TW', `${nl(r.T_tw_naE202, 1)} → ${nl(r.T_tw_r, 1)} °C`], ['Verdampen bij', nl(r.T_tw_r - i.dT_min, 1) + ' °C']]],
@@ -663,8 +675,9 @@ ol.stappen { margin: 8px 0; padding-left: 18px; display: grid; gap: 6px; font-si
     if (!r.E204_uit && r.T_tw_tussen - i.T_E204_uit < i.dT_min - 1e-9) out.push(['bad', 'E-204', `Uitlaatzijde (meestroom) ΔT ${nl(r.T_tw_tussen - i.T_E204_uit, 1)} K < ΔT min (koelwater ${nl(r.T_tw_tussen, 1)} °C, net ${nl(i.T_E204_uit, 1)} °C)`]);
     if (r.T_tw_tussen < r.T_tw_r - 1e-9) out.push(['bad', 'E-204', 'Koelwatercircuit na E-204 al onder retour: E-204 neemt te veel warmte']);
     if (i.T_E204_uit >= i.T_net_aanvoer) out.push(['bad', 'warmtenet', 'T na E-204 moet onder de aanvoer liggen']);
-    if (r.Q_AK > 1) out.push(['warn', 'AK', `Luchtkoelers voeren ${nl(r.Q_AK / 1000, 2)} MW naar buiten af`]);
-    else out.push(['ok', 'AK', 'Alle ITM-warmte wordt teruggewonnen; luchtkoelers staan als trim/back-up']);
+    if (i.e201_aan === false) out.push(['warn', 'XV-201', `E-201 staat uit: het ITM-koelmiddel gaat via de omloop A0 direct naar de luchtkoelers; ${nl(r.Q_AK / 1000, 2)} MW gaat naar buiten`]);
+    else if (r.Q_AK > 1) out.push(['warn', 'AK', `Luchtkoelers (direct op de ITM) voeren ${nl(r.Q_AK / 1000, 2)} MW naar buiten af`]);
+    else out.push(['ok', 'AK', 'Alle ITM-warmte gaat via E-201 naar TW; de luchtkoelers AK (direct op de ITM) hoeven niets af te voeren']);
     out.push(['ok', 'H₂-warmte', `${nl(r.Q_H2_TW, 0)} kW uit pakketkoelers K-101 en E-102 gaat naar het koelwatercircuit TW`]);
     if (i.T_E102_uit < r.T_tw_r + i.dT_min - 1e-9) out.push(['bad', 'E-102', `H₂ uit E-102 (${nl(i.T_E102_uit, 0)} °C) te koud voor koelwatercircuit (retour ${nl(r.T_tw_r, 1)} °C + ΔT min)`]);
     if (r.ind_begrensd) out.push(['bad', 'industrie', `Te weinig ITM-warmte: industrie begrensd op ${nl(r.Q_ind, 0)} kW`]);

@@ -14,14 +14,16 @@
     P_K101_uit: 70, P_backbone: 66.2, eta_K101: 0.75, dT_pakket: 30, T_E102_uit: 50, T_E103_uit: 25,
     P_V101_max: 29, P_V101_min: 20, t_V101: 0.5, t_V102: 30, n_V101: 1.2,
     T_vers: 15, P_ITM_voed: 5, eta_P101: 0.5, T_kw_in: 20, T_kw_uit: 30,
-    // ITM-koelcircuit: gesloten circuit per unit (datasheet EOL, 62/38 water/CoolFlow DTX, standaard luchtgekoeld)
+    // ITM-koelcircuit: gesloten circuit per unit (datasheet EOL, 62/38 water/CoolFlow DTX, standaard luchtgekoeld).
+    // De luchtkoelers AK zitten direct op de ITM: ITM → XV-201 → AK → ITM.
     T_kc_uit: 54.5, T_kc_retour: 48, m_kc_ds: 278814, P_kc: 4.4,
-    // warmteterugwinning: één gesloten koelwatercircuit TW langs de units met E-201 ×8 (ITM) en de H2-koelers
-    // (pakketkoeler K-101 + E-102); centraal E-204 (net direct), WP-201 (net), WP-202 (industrie)
+    // warmteterugwinning: één gesloten koelwatercircuit TW langs de units met E-201 ×8 (tussenstuk in het ITM-circuit,
+    // bij te schakelen met driewegklep XV-201) en de H2-koelers (pakketkoeler K-101 + E-102);
+    // centraal E-204 (net direct), WP-201 (net), WP-202 (industrie)
     dT_E201: 3, T_net_aanvoer: 70, T_net_retour: 40, T_E204_uit: 45,
     dT_min: 5, eta_II: 0.5, koudemiddel: 'R1234ze(E)', eta_K201: 0.70,
     Q_ind: 2000, T_ind_aanvoer: 95, T_ind_retour: 75, koudemiddel2: 'R1233zd(E)', eta_K202: 0.70,
-    net_aan: true, wp_aan: true,
+    net_aan: true, wp_aan: true, e201_aan: true,
     // leidingdimensionering: maximale snelheden (m/s) en aannames
     v_max_H2: 20, v_max_O2: 15, v_max_nat: 10, v_max_pers: 2, v_max_zuig: 1,
     v_max_ref_damp: 15, v_max_ref_vl: 1, v_max_ref_2f: 8, rho_kc: 1025, T_afvalwater: 30,
@@ -42,12 +44,13 @@
   }
 
   // Restwarmte → warmtenet en industrie, voor de hele installatie (n units).
-  // Per unit: ITM-circuit (gesloten) → E-201 → luchtkoeler AK (trim/back-up) → ITM, en de H2-koelers
-  // (pakketkoeler K-101 + E-102). Beide geven hun warmte af aan één gesloten koelwatercircuit TW.
-  // Centraal op TW: E-204 (net direct) → E-202 (verdamper WP-201) ∥ E-206 (verdamper WP-202).
+  // Per unit loopt het gesloten ITM-circuit direct naar de luchtkoeler AK en terug (ITM → XV-201 → AK → ITM).
+  // E-201 is een tussenstuk dat driewegklep XV-201 bijschakelt (i.e201_aan): aan = eerst door E-201 (A1 → A2), dan AK;
+  // uit = omloop A0 direct naar AK. E-201 en de H2-koelers (pakketkoeler K-101 + E-102) geven hun warmte af aan één
+  // gesloten koelwatercircuit TW. Centraal op TW: E-204 (net direct) → E-202 (verdamper WP-201) → E-206 (WP-202).
   function warmteketen(i, r, COP, COP2, hw, fLast) {
-    const n = i.n_units, Q_ITM_tot = n * i.Q_ITM_EOL;
-    const Q_H2_tot = n * (r.Q_pak_K101 - r.Q_E102), Q_bron = Q_ITM_tot + Q_H2_tot;
+    const n = i.n_units, Q_ITM_tot = n * i.Q_ITM_EOL, Q_E201_max = i.e201_aan === false ? 0 : Q_ITM_tot;
+    const Q_H2_tot = n * (r.Q_pak_K101 - r.Q_E102), Q_bron = Q_E201_max + Q_H2_tot;
     const T_tw_a = i.T_kc_uit - i.dT_E201, T_tw_r = i.T_kc_retour - i.dT_E201;
     const f_L2 = COP2 > 1 ? 1 - 1 / COP2 : NaN;
     let Q_ind = Math.max(i.Q_ind, 0), ind_begrensd = false;
@@ -77,14 +80,16 @@
     const T_tw_tussen = m_tw > 0 ? T_tw_a - Q_E204 / (m_tw * cpw) : T_tw_a;
     const T_tw_naE202 = m_tw > 0 ? T_tw_tussen - Q_L / (m_tw * cpw) : T_tw_tussen;   // E-202 → E-206 in serie
     const m_kc_unit = i.m_kc_ds * fLast;
+    const m_kc_E201 = i.e201_aan === false ? 0 : m_kc_unit, m_kc_omloop = m_kc_unit - m_kc_E201;   // A1/A2 en A0
     const cp_kc = i.Q_ITM_EOL / (m_kc_unit / 3600 * (i.T_kc_uit - i.T_kc_retour));
-    const T_kc_naE201 = i.T_kc_uit - (Q_E201 / n) / (m_kc_unit / 3600 * cp_kc);
+    const T_kc_naE201 = m_kc_E201 > 0 ? i.T_kc_uit - (Q_E201 / n) / (m_kc_E201 / 3600 * cp_kc) : i.T_kc_uit;
+    const T_kc_AK_in = m_kc_E201 > 0 ? T_kc_naE201 : i.T_kc_uit;                                 // A3
     const Q_net = Q_E204 + Q_H;
-    Object.assign(r, { Q_ITM_tot, Q_H2_tot, Q_H2_TW, Q_H2_unit: Q_H2_tot / n, Q_TW, T_tw_a, T_tw_r, T_tw_tussen, T_tw_naE202, m_tw,
+    Object.assign(r, { Q_ITM_tot, Q_E201_max, Q_H2_tot, Q_H2_TW, Q_H2_unit: Q_H2_tot / n, Q_TW, T_tw_a, T_tw_r, T_tw_tussen, T_tw_naE202, m_tw,
       m_tw_H2_unit: Q_H2_TW > 0 ? (Q_H2_TW / n) / (cpw * (T_tw_a - T_tw_r)) * 3600 : 0,
       T_E204, E204_uit, Q_E201, Q_AK, Q_E204, r_E204, Q_L, Q_H, W_K201, COP, f_L, Q_net, m_net_th: m_net * 3.6, T_aanvoer,
       Q_ind, Q_E205: Q_ind, ind_begrensd, Q_L2, W_K202, COP2: Q_ind > 0 ? COP2 : NaN, m_ind_th: m_ind * 3.6,
-      m_kc_unit, cp_kc, T_kc_naE201, Q_warmte_nuttig: Q_net + Q_ind,
+      m_kc_unit, m_kc_E201, m_kc_omloop, cp_kc, T_kc_naE201, T_kc_AK_in, Q_warmte_nuttig: Q_net + Q_ind,
       chk_p5: Q_ITM_tot + Q_H2_TW + W_K201 + W_K202 - Q_net - Q_ind - Q_AK });
   }
 
@@ -295,9 +300,10 @@
   }
 
   // Minimale binnendiameter per leiding: d_min = √(4·V̇/(π·v_max)), V̇ = ṁ/ρ.
-  // Ontwerppunt = vollast met warmtenet en warmtepomp (S9: maximale recycle), CoolProp-eigenschappen.
+  // Ontwerppunt = vollast met warmtenet, warmtepomp en E-201 (S9: maximale recycle), CoolProp-eigenschappen.
+  // A0 (omloop), A1 en A2 (door E-201) moeten elk het hele ITM-debiet kunnen voeren.
   function leidingen(inv, t) {
-    const d = Object.assign({}, inv, { belasting: 100, net_aan: true, wp_aan: true });
+    const d = Object.assign({}, inv, { belasting: 100, net_aan: true, wp_aan: true, e201_aan: true });
     const r = coolprop(d, t), i = r.i, n = i.n_units, M = t.M;
     const w = T => 1 / i1(t.W_T, t.W_vf, T);                                  // vloeibaar water
     const h2 = (T, barg) => i2(t.H2_T, t.H2_P, t.H2_D, T + T0, barg + PATM / 100);
@@ -327,8 +333,11 @@
       ['S16', 'P-101 → ITM (condensaat direct)', 'condensaat (UPW)', U, r.m_cond, w(i.T_KO), 'pers', i.T_KO, i.P_ITM_voed],
       ['S17', 'V-103 → K-102', 'O₂ + damp', U, r.m_gas, gasO2(i.T_KO, i.P_O2_uit, r.m_O2, r.m_v), 'O2', i.T_KO, i.P_O2_uit],
       ['S18', 'K-102 → RWZI', 'O₂ + damp', U, r.m_gas, gasO2(r.T_S18, i.P_RWZI, r.m_O2, r.m_v), 'O2', r.T_S18, i.P_RWZI],
-      ['A', 'ITM-circuit uit ITM → E-201', 'water/CoolFlow DTX 62/38', U, kc, i.rho_kc, 'pers', i.T_kc_uit, i.P_kc],
+      ['A', 'ITM-circuit uit ITM → driewegklep XV-201', 'water/CoolFlow DTX 62/38', U, kc, i.rho_kc, 'pers', i.T_kc_uit, i.P_kc],
+      ['A0', 'ITM-circuit omloop XV-201 → luchtkoeler AK (E-201 uit)', 'water/CoolFlow DTX 62/38', U, kc, i.rho_kc, 'pers', i.T_kc_uit, i.P_kc],
+      ['A1', 'ITM-circuit XV-201 → E-201 (E-201 aan)', 'water/CoolFlow DTX 62/38', U, kc, i.rho_kc, 'pers', i.T_kc_uit, i.P_kc],
       ['A2', 'ITM-circuit E-201 → luchtkoeler AK', 'water/CoolFlow DTX 62/38', U, kc, i.rho_kc, 'pers', r.T_kc_naE201, i.P_kc],
+      ['A3', 'ITM-circuit samenkomst A0/A2 → luchtkoeler AK', 'water/CoolFlow DTX 62/38', U, kc, i.rho_kc, 'pers', r.T_kc_AK_in, i.P_kc],
       ['B', 'ITM-circuit luchtkoeler AK → ITM', 'water/CoolFlow DTX 62/38', U, kc, i.rho_kc, 'pers', i.T_kc_retour, i.P_kc],
       ['TW', 'Koelwatercircuit aftakking per E-201', 'water', U, (tw - n * r.m_tw_H2_unit) / n, w(r.T_tw_a), 'pers', r.T_tw_a, null],
       ['TW-H', 'Koelwatercircuit aftakking per H₂-koelers (K-101 + E-102)', 'water', U, r.m_tw_H2_unit, w(r.T_tw_a), 'pers', r.T_tw_a, null],

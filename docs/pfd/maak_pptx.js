@@ -30,7 +30,7 @@ const GROEPEN = [
   { titel: "Stroomtabel – water en O₂-lijn", ids: ["S1", "S3", "S13", "S14", "S15", "S16", "S17", "S18"] },
   { titel: "Stroomtabel – H₂-lijn", ids: ["S4", "S5", "S6", "S7", "S8", "S9", "S11", "S12"] },
   { titel: "Stroomtabel – ITM-circuit, koelwatercircuit TW en koelwater",
-    ids: ["A", "A2", "B", "TW1", "TW3", "KW1", "KW2"] },
+    ids: ["A", "A0", "A1", "A2", "A3", "B", "TW1", "TW3", "KW1", "KW2"] },
   { titel: "Stroomtabel – industrie en WP-202",
     ids: ["I1", "I2", "R5", "R6", "R7", "R8"] },
 ];

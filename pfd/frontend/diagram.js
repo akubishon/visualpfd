@@ -10,7 +10,8 @@ class PfdDiagram {
     constructor(container, opstelling, blad, open) {
         this.container = container;
         this.blad = blad;
-        this.opslag = "visualpfd.indeling.v1." + opstelling;
+        // v2: AK direct op de ITM en XV-201/E-201 als tussenstuk; oude indelingen passen niet meer.
+        this.opslag = "visualpfd.indeling.v2." + opstelling;
         this.open = open;
         this.verbindingen = [];
         this.bijlageEigenaar = new Map();

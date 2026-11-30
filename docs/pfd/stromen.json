@@ -145,7 +145,25 @@
  },
  {
   "id": "A",
-  "naam": "ITM-circuit uit ITM → E-201",
+  "naam": "ITM-circuit uit ITM → driewegklep XV-201",
+  "medium": "water/CoolFlow DTX 62/38",
+  "T": "54,5",
+  "p": "4,4",
+  "kgs": "619,59",
+  "kgh": "2 230 512"
+ },
+ {
+  "id": "A0",
+  "naam": "ITM-circuit omloop XV-201 → luchtkoeler AK (E-201 uit)",
+  "medium": "water/CoolFlow DTX 62/38",
+  "T": "54,5",
+  "p": "4,4",
+  "kgs": "0,000",
+  "kgh": "0"
+ },
+ {
+  "id": "A1",
+  "naam": "ITM-circuit XV-201 → E-201 (E-201 aan)",
   "medium": "water/CoolFlow DTX 62/38",
   "T": "54,5",
   "p": "4,4",
@@ -155,6 +173,15 @@
  {
   "id": "A2",
   "naam": "ITM-circuit E-201 → luchtkoeler AK",
+  "medium": "water/CoolFlow DTX 62/38",
+  "T": "48,0",
+  "p": "4,4",
+  "kgs": "619,59",
+  "kgh": "2 230 512"
+ },
+ {
+  "id": "A3",
+  "naam": "ITM-circuit samenkomst A0/A2 → luchtkoeler AK",
   "medium": "water/CoolFlow DTX 62/38",
   "T": "48,0",
   "p": "4,4",

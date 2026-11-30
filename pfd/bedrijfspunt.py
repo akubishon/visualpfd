@@ -180,8 +180,21 @@ def processtromen(stromen):
     stromen.voeg_toe("S14", "O₂ + waterdamp + vloeibaar water", "m_O2mix", "i.T_KO", "i.P_O2_uit",
                     parallel=True, dichtheid=rho)
 
-    for id_, t in (("A", "i.T_kc_uit"), ("A2", "T_kc_naE201"), ("B", "i.T_kc_retour")):
-        stromen.voeg_toe(id_, "Water/CoolFlow DTX (62/38)", "m_kc_ds", t, "i.P_kc", parallel=True, dichtheid="i.rho_kc")
+    # ITM-circuit: AK direct op de ITM. XV-201 stuurt het koelmiddel door E-201 (A1 → A2) of door de omloop A0.
+    e201_aan = stromen.boek.getal("i.e201_aan") == 1
+    dicht = {
+        "A1": "E-201 staat uit: XV-201 stuurt het ITM-koelmiddel via de omloop A0 direct naar de luchtkoelers.",
+        "A2": "E-201 staat uit: er stroomt geen ITM-koelmiddel door E-201.",
+        "A0": "E-201 staat aan: XV-201 stuurt al het ITM-koelmiddel door E-201. De omloop is dicht.",
+    }
+    for id_, t, door_e201 in (
+        ("A", "i.T_kc_uit", None), ("A1", "i.T_kc_uit", True), ("A2", "T_kc_naE201", True), ("A0", "i.T_kc_uit", False),
+        ("A3", "T_kc_AK_in", None), ("B", "i.T_kc_retour", None),
+    ):
+        open_ = door_e201 is None or door_e201 == e201_aan
+        stromen.voeg_toe(id_, "Water/CoolFlow DTX (62/38)", "m_kc_ds" if open_ else None, t if open_ else None,
+                        "i.P_kc" if open_ else None, parallel=True, dichtheid="i.rho_kc" if open_ else None,
+                        toestand_uitleg=None if open_ else dicht[id_])
     for nr, onderdeel in ((1, "E101"), (2, "E103")):
         for kant in ("in", "uit"):
             stromen.water(f"KW{nr}-{kant}", f"m_kw_{onderdeel}", "i.T_kw_" + kant, "p.koelwater",

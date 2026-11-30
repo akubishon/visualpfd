@@ -22,6 +22,7 @@ in `.venv` hebt geïnstalleerd, gebruiken de scripts die omgeving. De app opent 
 - De **Stroomtabel** toont de actuele toestanden, dichtheden en debieten in kg/h, kg/s, m³/h en m³/s.
   **Analyses** biedt onder meer de warmtepompcyclus, gevoeligheidsanalyse, rekenbladvergelijking en leidingdimensionering.
 - In de zijbalk kun je de last handmatig instellen, een winddag afspelen en units voor onderhoud uitschakelen.
+  Met **E-201 bijgeschakeld** zet je de warmteterugwinning uit het ITM-circuit aan of uit (driewegklep XV-201).
 
 ## Condensaat direct terug naar de units
 Het condensaat uit de KO-drum V-103 is UPW. Het wordt niet meer met het verse voedwater gemengd: P-101 pompt het
@@ -31,15 +32,20 @@ mengpunt en stroom S2 zijn vervallen.
 ## Warmteterugwinning: één gesloten koelwatercircuit
 Elke ITM-unit heeft een eigen, gesloten koelcircuit (datasheet EOL: 62/38 water/CoolFlow DTX, 278.814 kg/h,
 48 → 54,5 °C, 4,4 barg) dat standaard met luchtkoelers wordt gekoeld. Het schema is zo eenvoudig mogelijk gehouden:
+- **De luchtkoelers AK zitten direct op de ITM**: ITM → A → driewegklep XV-201 → AK → B → ITM. Elke unit heeft zijn
+  eigen AK; in de schema's staat AK apart getekend om te laten zien dat die koeling al loopt.
+- **E-201 is een tussenstuk dat we bijschakelen als we warmte willen terugwinnen.** XV-201 stuurt het ITM-koelmiddel
+  dan via A1 door platenwisselaar E-201 en via A2 terug vóór de luchtkoelers; AK koelt alleen wat E-201 overlaat.
+  Staat E-201 uit, dan gaat alles via de omloop A0 direct naar AK. A0 en A2 komen samen en gaan als A3 de
+  luchtkoelers in. Het ITM-circuit blijft gesloten. In Python: `Invoer(e201_aan=False)`.
 - **Langs de units loopt één gesloten koelwatercircuit TW** (water, ≈ 45 → 51,5 °C). Per unit zitten daarop:
-  - **E-201**: platenwisselaar op het ITM-circuit, met de luchtkoeler **AK** erachter als trim/back-up. Het
-    ITM-circuit blijft gesloten.
+  - **E-201**: de bij te schakelen platenwisselaar op het ITM-circuit.
   - **De H₂-koelers**: pakketkoeler K-101 (191 → 161 °C) en E-102 (161 → 50 °C).
 - **Centraal op TW**: E-204 (directe voorverwarming net 40 → 45 °C), warmtepomp WP-201 (net naar 70 °C) en
   warmtepomp WP-202 (industrie op eigen temperatuur, standaard 2 MW bij 75 → 95 °C).
 - Op koud koelwater blijven alleen E-101 (O₂ naar 30 °C) en E-103 (H₂ naar 25 °C): die moeten kouder dan het
   koelwatercircuit.
-- Wat niet wordt afgenomen, gaat via de luchtkoelers naar buiten.
+- Wat niet wordt afgenomen, of alle ITM-warmte als E-201 uit staat, gaat via de luchtkoelers naar buiten.
 
 ## Warmtepompen: T–s-diagram en koudemiddelkeuze
 Tabblad *Warmtepomp* (Streamlit) en de warmtepompkaart in de browser tonen voor WP-201 en WP-202 het T–s- en log p–h-diagram
@@ -71,6 +77,7 @@ In Python: `from itm_model import leidingen; leidingen()`.
 ## Simulatie in de browser (zonder Python)
 Dubbelklik `browser/ITM-procesimulator.html`. Er is geen server en geen installatie nodig, en het werkt ook offline
 (zonder internet gebruikt de pagina standaardlettertypes). De CoolProp-eigenschappen zitten al in het bestand.
+Onder *Bedrijfspunt* zet je E-201 bij of af (XV-201); de luchtkoelers AK zitten ook hier direct op de ITM.
 
 ## Python-model met echte CoolProp
     pip install CoolProp numpy
@@ -106,7 +113,16 @@ H₂-lijn boven, warmteterugwinning in het midden, O₂-lijn onder. Alleen stand
 leidingen vast aan de standaard connectoren van de iconen (het script controleert dat), en op elke lijn de temperatuur, druk en het massadebiet (kg/s, 8 units samen) in plaats van
 stroomvlaggen. Platenwisselaars (Plate and Frame), pijpenwisselaars (Single Pass) en pakketkoelers (Coil Tubes) hebben op elke
 aansluiting een rood (warme stroom) of blauw (koude stroom) blokje. In de platenwisselaars loopt elk medium
-diagonaal, zoals het kruis in het icoon aangeeft. Het ITM-circuit loopt altijd in serie ITM → E-201 → luchtkoelers AK → ITM. Blad 2 is de stroomtabel. Opnieuw maken na een modelwijziging: `python docs/pfd/maak_drawio.py`.
+diagonaal, zoals het kruis in het icoon aangeeft. De luchtkoelers AK zitten direct op de ITM (ITM → XV-201 → AK → ITM);
+E-201 hangt als bij te schakelen tussenstuk aan driewegklep XV-201, met omloop A0. Blad 2 is de stroomtabel.
+`docs/pfd/PFD-warmtenet.drawio` is dezelfde tekening voor de opstelling warmtenet + industrie (E-204, WP-201, WP-202,
+H₂-koelers op TW). Opnieuw maken na een modelwijziging: `python docs/pfd/maak_drawio.py` (schrijft beide bestanden en
+`stromen.json`; de visualpfd-app leest de cellen met vaste ids zoals `lbl_e201` en `e201_m1`).
+
+`docs/pfd/ITM-rekenblad-CoolProp-met-PFD.xlsx` is het Excel-rekenblad (versie 5, met de koudemiddelcontroles op K-202;
+CoolProp-add-in) met hetzelfde PFD als tekening.
+Ook daar zit AK direct op de ITM: op blad E-201 zet je E-201 bij of af (cel C15, XV-201, Ja/Nee). De stroomtabel kent
+A, A0, A1, A2, A3 en B. `docs/pfd/pas_rekenblad_aan.py` zet een oudere versie van het rekenblad op dezelfde manier om.
 
 `docs/pfd/PFD.pptx` is de PowerPoint-versie: het hele PFD, drie uitvergrote delen en de stroomtabel als bewerkbare tabellen.
 Opnieuw maken (Node.js en internet nodig voor de draw.io-viewer): `cd docs/pfd && npm install && npx playwright install chromium && node maak_pptx.js`.

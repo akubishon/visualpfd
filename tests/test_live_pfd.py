@@ -79,3 +79,48 @@ class LivePfdTest(unittest.TestCase):
                     self.assertEqual(set(re.findall(r"@(\w+)", item["formule"])), set(item["argumenten"]))
                     for verwijzing in item["argumenten"].values():
                         self.assertIn(verwijzing, waarden)
+
+
+class ItmCircuitTest(unittest.TestCase):
+    """AK zit direct op de ITM; E-201 is een tussenstuk dat XV-201 bijschakelt."""
+
+    ROUTE = {("itm", "xv201"): "A", ("xv201", "e201"): "A1", ("xv201", "j_ak"): "A0", ("e201", "j_ak"): "A2",
+             ("j_ak", "ak"): "A3", ("ak", "itm"): "B"}
+
+    def test_schema_ak_direct_op_itm_en_e201_via_xv201(self):
+        for opstelling in OPSTELLINGEN:
+            with self.subTest(opstelling=opstelling):
+                blad = schema(opstelling)
+                kc = {(l["bron"], l["doel"]): l["stroom"] for l in blad["leidingen"].values()
+                      if l["stroom"] in set(self.ROUTE.values())}
+                self.assertEqual(kc, self.ROUTE)
+                self.assertNotIn(("e201", "ak"), {(l["bron"], l["doel"]) for l in blad["leidingen"].values()})
+                self.assertEqual(sorted(blad["bijlagen"]["e201"]), ["e201_m1", "e201_m2", "e201_m3", "e201_m4", "lbl_e201"])
+                self.assertIn("lbl_xv201", blad["bijlagen"]["xv201"])
+
+    def test_e201_aan_en_uit(self):
+        for opstelling, basis in (("industrie", industrie()), ("warmtenet", Invoer())):
+            with self.subTest(opstelling=opstelling):
+                kg = lambda data, s: data["waarden"][data["stromen"][s]["waarden"]["kg_h"]]["getal"]
+                temp = lambda data, s: data["waarden"][data["stromen"][s]["waarden"]["temperatuur"]]["getal"]
+                r, data = momentopname(basis, opstelling, (1.0,) * 8)
+                vol = basis.m_kc_ds * basis.n_units
+                self.assertAlmostEqual(r["Q_E201"], basis.n_units * basis.Q_ITM_EOL)
+                for s, m in (("A", vol), ("A1", vol), ("A2", vol), ("A0", 0), ("A3", vol), ("B", vol)):
+                    self.assertAlmostEqual(kg(data, s), m)
+                self.assertAlmostEqual(temp(data, "A3"), r["T_kc_naE201"])
+
+                r, data = momentopname(replace(basis, e201_aan=False), opstelling, (1.0,) * 8)
+                self.assertEqual(r["Q_E201"], 0)
+                self.assertAlmostEqual(r["Q_AK"], r["Q_ITM_tot"])
+                self.assertAlmostEqual(r["chk_p5"], 0, delta=1e-6)
+                for s, m in (("A", vol), ("A1", 0), ("A2", 0), ("A0", vol), ("A3", vol), ("B", vol)):
+                    self.assertAlmostEqual(kg(data, s), m)
+                self.assertIsNone(temp(data, "A2"))
+                self.assertEqual(temp(data, "A3"), basis.T_kc_uit)
+                self.assertEqual(data["waarden"]["Q_E201_max"]["getal"], 0)
+                if opstelling == "industrie":            # zonder E-201 heeft WP-202 geen bron
+                    self.assertEqual(r["Q_ind"], 0)
+                    self.assertIsNone(data["waarden"]["COP2"]["getal"])
+                else:                                    # alleen de H₂-koelers voeden TW nog
+                    self.assertAlmostEqual(r["Q_L2"] + r["Q_E204"] + r["Q_L"], r["Q_H2_TW"])
